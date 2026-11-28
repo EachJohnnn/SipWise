@@ -13,6 +13,7 @@ DATABASE_PATH = Path(os.environ.get("SIPWISE_DB", APP_DIR.parent / "var" / "sipw
 
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
+    """Commit a successful unit of work or roll it back, then close the connection."""
     with closing(sqlite3.connect(DATABASE_PATH, timeout=8)) as connection:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
@@ -60,7 +61,8 @@ def cache_cocktail(recipe: CocktailDetail) -> None:
             (recipe.id, recipe.model_dump_json()),
         )
 
-def cached_discovery(term, field, query):
+def cached_discovery(term: str, field: str, query: str) -> tuple[int | None, list[CocktailSummary]]:
+    """Return age in seconds and verified matches; discard snapshots older than a week."""
     with connect() as db:
         row = db.execute(
             "SELECT unixepoch() - checked_at AS age, summaries FROM ingredient_discovery "
@@ -71,7 +73,7 @@ def cached_discovery(term, field, query):
     return row["age"], [CocktailSummary.model_validate(item) for item in json.loads(row["summaries"])]
 
 
-def save_discovery(term, field, query, recipes):
+def save_discovery(term: str, field: str, query: str, recipes: list[CocktailSummary]) -> None:
     payload = json.dumps([r.model_dump() for r in recipes])
     with connect() as db:
         db.execute(

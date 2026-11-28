@@ -1,3 +1,4 @@
+<!-- AI-generated frontend implementation (entire file). -->
 <script setup>
 import RecipeImage from './RecipeImage.vue'
 import { alcoholLabel } from '../api/client'

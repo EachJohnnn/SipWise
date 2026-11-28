@@ -14,14 +14,14 @@ from .estimates import estimates
 ZONE = ZoneInfo("Asia/Shanghai")
 
 
-def favorites():
+def favorites() -> list[CocktailSummary]:
     with connect() as db:
         rows = db.execute("""SELECT payload_json FROM favorites JOIN cocktails ON id=cocktail_id
                              ORDER BY created_at DESC, cocktail_id""")
         return [CocktailSummary.model_validate_json(row[0]) for row in rows]
 
 
-def favorite(key, keep):
+def favorite(key: str, keep: bool) -> None:
     if keep:
         catalog.detail(key)
     with connect() as db:
@@ -48,11 +48,12 @@ def save_preferences(prefs):
     return prefs
 
 
-def utc(value):
+def utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat(timespec="microseconds")
 
 
-def month_bounds(month):
+def month_bounds(month: str) -> tuple[str, str]:
+    """Translate a Shanghai calendar month to a half-open UTC range for SQL."""
     if (
         not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month)
         or not 2 <= int(month[:4]) <= 9998

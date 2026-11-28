@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from ..database import connect
 from ..errors import DomainError
-from ..local_schemas import PlanItem, Preferences
+from ..local_schemas import PlanItem, Preferences, SavePlan
 from ..schemas import CocktailDetail, CocktailSummary
 from . import catalog, cocktail_service as provider, journal
 from .estimates import estimates
@@ -31,18 +31,19 @@ draft_lock = Lock()
 KINDS = {"alcoholic": "cocktail", "non_alcoholic": "alcohol_free"}
 
 
-def week_dates(week):
+def week_dates(week: date) -> list[date]:
     return [week + timedelta(days=i) for i in range(7)]
 
 
-def empty_week(week):
+def empty_week(week: date) -> list[PlanItem]:
     return [
         PlanItem(date=day, type="no_drink", cocktail_id=None)
         for day in week_dates(week)
     ]
 
 
-def eligible(recipe, prefs):
+def eligible(recipe: CocktailDetail, prefs: Preferences) -> bool:
+    """Apply hard limits before scoring; an unknown energy value cannot satisfy a cap."""
     if recipe.alcohol_type not in KINDS or not recipe.ingredients:
         return False
     if recipe.alcohol_type == "alcoholic" and prefs.max_alcoholic_drink_days == 0:
@@ -56,7 +57,8 @@ def eligible(recipe, prefs):
     return kcal is not None and kcal <= prefs.max_kcal_per_drink
 
 
-def check(week, items, recipes, prefs):
+def check(week: date, items: list[PlanItem], recipes: dict[str, CocktailDetail], prefs: Preferences) -> None:
+    """Reject a week with missing dates, ineligible IDs or too many alcoholic days."""
     if sorted(i.date for i in items) != week_dates(week):
         raise DomainError("Choose each date of the selected week exactly once")
     if sum(i.type == "cocktail" for i in items) > prefs.max_alcoholic_drink_days:
@@ -252,7 +254,8 @@ def store_week(db, week, items):
     return read_week(db, week)
 
 
-def save(data):
+def save(data: SavePlan):
+    """Validate against the draft, then recheck current limits inside the write transaction."""
     with draft_lock:
         draft = drafts.get(data.draft_id)
     if not draft or draft.expires < time.monotonic():

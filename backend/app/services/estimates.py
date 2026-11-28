@@ -19,7 +19,8 @@ UNITS = {
 }
 
 
-def volume(measure):
+def volume(measure: str | None) -> float | None:
+    """Convert a measured pour to millilitres; an unspecified pour stays unknown."""
     match = re.fullmatch(
         r"(\d+ \d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(ml|cl|dl|l|fl oz|oz|tsp|tbsp)",
         (measure or "").strip().lower(),
@@ -32,7 +33,8 @@ def volume(measure):
         return None
 
 
-def estimates(recipe: CocktailDetail, servings=1.0):
+def estimates(recipe: CocktailDetail, servings: float = 1.0) -> tuple[float | None, float | None]:
+    """Scale energy and pure-alcohol estimates independently for the logged servings."""
     kcal = grams = 0.0
     for ing in recipe.ingredients:
         ref = REFERENCE.get(ing.name.casefold())

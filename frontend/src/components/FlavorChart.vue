@@ -1,3 +1,4 @@
+<!-- AI-generated frontend implementation (entire file). -->
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { init, use } from 'echarts/core'

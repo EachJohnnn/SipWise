@@ -1,3 +1,6 @@
+"""Application scaffold: register API routers, error handlers and the built frontend."""
+
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -15,7 +18,7 @@ from .services.cocktail_service import UpstreamInvalidResponseError, UpstreamUna
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     initialize()
     yield
 
@@ -26,7 +29,7 @@ app.include_router(personal.router, prefix="/api/v1")
 
 
 @app.exception_handler(StarletteHTTPException)
-async def http_error(request: Request, exc: StarletteHTTPException):
+async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     code = {
         404: "NOT_FOUND",
         409: "DRAFT_EXPIRED",
@@ -42,12 +45,12 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 
 
 @app.exception_handler(DomainError)
-async def business_error(request: Request, exc: DomainError):
+async def business_error(request: Request, exc: DomainError) -> JSONResponse:
     return await http_error(request, StarletteHTTPException(exc.status, str(exc)))
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error(request: Request, exc: RequestValidationError):
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
         {"error": {"code": "VALIDATION_ERROR", "message": "Check the request fields"}},
         status_code=422,
@@ -55,12 +58,12 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 
 @app.exception_handler(UpstreamInvalidResponseError)
-async def invalid_upstream_response(request: Request, exc: UpstreamInvalidResponseError):
+async def invalid_upstream_response(request: Request, exc: UpstreamInvalidResponseError) -> JSONResponse:
     return await http_error(request, StarletteHTTPException(502, str(exc)))
 
 
 @app.exception_handler(UpstreamUnavailableError)
-async def unavailable_upstream(request: Request, exc: UpstreamUnavailableError):
+async def unavailable_upstream(request: Request, exc: UpstreamUnavailableError) -> JSONResponse:
     return await http_error(request, StarletteHTTPException(503, str(exc)))
 
 

@@ -1,3 +1,4 @@
+// AI-generated frontend implementation (entire file).
 /** Cancel obsolete requests and publish complete view states for the Discover page. */
 export function createCatalogSearch(get, update) {
   let active

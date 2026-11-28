@@ -1,3 +1,4 @@
+<!-- AI-generated frontend implementation (entire file). -->
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { api, message, alcoholLabel } from '../api/client'

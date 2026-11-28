@@ -1,3 +1,4 @@
+<!-- AI-generated frontend implementation (entire file). -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Discover from './views/Discover.vue'

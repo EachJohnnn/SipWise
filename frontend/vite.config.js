@@ -1,3 +1,4 @@
+// AI-generated frontend implementation (entire file).
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 

@@ -1,3 +1,4 @@
+<!-- AI-generated frontend implementation (entire file). -->
 <script setup>
 import { ref, watch } from 'vue'
 const props = defineProps({ src: String, name: String })

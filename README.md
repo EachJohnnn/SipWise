@@ -2,7 +2,26 @@
 
 SipWise is a single-user cocktail journal. Search by an ingredient in your cabinet, open a complete recipe, save favorites, schedule drinks and record what you actually tasted. Insights summarize journal entries, flavor tags and available estimates. The app uses Vue 3, Axios, ECharts, FastAPI, SQLite and the official TheCocktailDB V1 JSON API.
 
-## Run on a Mac
+## Project Team Info
+
+Haohan Shen (Jay) and Yichi Zhang · **Project 3 · Global Recipe & [TheCocktailDB](https://www.thecocktaildb.com/api.php) · SipWise** · [Git repository](https://github.com/EachJohnnn/SipWise)
+
+## Description
+
+A home user can look up a recipe, read its sourced background and record a tasting. A stable catalog ID connects the recipe to favorites, journal entries and planned drinks across sessions.
+
+The weekly planner filters real recipes against the user's preferences before requesting a model draft. Users review the week before saving it. Only confirmed tastings count toward the monthly intake estimates.
+
+## Features
+
+- Search by name or ingredient, filter by alcohol type and discover a random alcoholic recipe.
+- Read measures, instructions and attributed background notes; keep favorites across sessions.
+- Log servings, ratings and flavor tags; inspect monthly totals and estimate coverage.
+- Review, edit and save a seven-day plan, with rule-ranked suggestions when model generation fails.
+
+## Setup
+
+### Run on a Mac
 
 Open `SipWise.code-workspace` in VS Code. On a configured Mac, each new integrated zsh terminal activates the named `sipwise` environment. The workspace uses Conda's zsh initialization and its `default_activation_env` setting (tested with Conda 26.5.3). Python and Node share the project-local prefix `.conda/envs/sipwise`.
 
@@ -53,6 +72,28 @@ FastAPI reads this file at startup. Exported process settings take precedence. R
 - Open a card for measures, instructions, classification, glassware and source. Under **Behind the drink**, After Dinner Cocktail compares a 1930 printed recipe with the current version. Other entries include Margarita, Negroni and Gin Basil Smash. For 3-Mile Long Island Iced Tea and H.D., the page identifies the related tradition and links its source. Recipes without a documented history can show ingredient history or a note based on the catalog record. These notes work for cached details and require no API key. The photo on the cover is the Negroni image credited to TheCocktailDB on drink 11003. [Recipe and image source](https://www.thecocktaildb.com/drink/11003)
 - **Surprise me** retrieves an alcoholic recipe. **Favorites** keeps saved recipes. **Planner** stores confirmed schedules across weeks. **Journal** records actual consumption, using Shanghai local dates. **Insights** reports journal counts, flavor frequencies and partial estimates with their coverage.
 - Classroom walkthrough: find Negroni, open its recipe and story, save it, log a tasting, check Insights, set the weekly limit, then schedule the drink. Generate, edit and confirm an entire week. Reopen the app to check the saved plan.
+
+## File Overview
+
+The responsibility column follows the team development plan. Both members should confirm their final assignments before submission.
+
+| Files | Responsibility | Purpose |
+|---|---|---|
+| `backend/app/main.py`, `database.py`, `schemas.py`, `local_schemas.py`, `data/local_schema.sql` | Haohan, foundation | Start the API, validate requests and persist local data. |
+| `backend/app/routers/cocktails.py`, `services/{catalog,cocktail_service,background}.py` | Haohan | Search and normalize upstream recipes, cache details and attach stories. |
+| `backend/app/data/cocktail_{stories,context}.json` | Yichi, editorial review | Attribute background material and distinguish its relationship to a recipe. |
+| `backend/app/routers/personal.py`, `services/journal.py` | Yichi (journal), Haohan (statistics and planning endpoints) | Record actual tastings and expose personal data operations. |
+| `backend/app/services/{estimates,planner}.py`, `data/ingredient_reference.json` | Haohan | Compute estimates, rank candidates and validate weekly plans. |
+| `frontend/src/`, `frontend/index.html`, `frontend/vite.config.js` | Yichi, interface workstream | AI-generated interface and build setup for the user workflows. |
+| `backend/tests/`, `frontend/tests/`, `scripts/package_source.py` | Haohan (API regression), Yichi (workflow acceptance and delivery) | Exercise the API, browser flow and packaging. |
+| `tools/ui-ux-pro-max/` | Third-party upstream | Vendored design tooling and its license. |
+
+## AI Acknowledgement
+
+The team reports that Haohan and Yichi developed the project concept and implemented the backend application logic. AI generated the frontend implementation and helped produce the initial project framework. Frontend source files carry file-wide provenance comments. AI also assisted with this README and with explanatory comments, docstrings and type annotations in the backend. The optional model used at runtime generates candidate schedules for review.
+
+- Haohan: [Identify the generated framework sections you used and describe one specific thing you learned or independently verified.]
+- Yichi: [Identify the generated sections you used and describe one specific thing you learned or independently verified.]
 
 ## Verify and package
 

@@ -1,3 +1,4 @@
+<!-- AI-generated frontend implementation (entire file). -->
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api, message } from '../api/client'

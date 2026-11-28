@@ -5,7 +5,7 @@ from threading import BoundedSemaphore
 
 from .. import database
 from ..errors import DomainError
-from ..schemas import CocktailDetail
+from ..schemas import CocktailDetail, CocktailSummary
 from . import cocktail_service as provider
 from .background import attach_background
 
@@ -15,6 +15,7 @@ batch_slots = BoundedSemaphore(2)
 
 
 def detail(cocktail_id: str) -> CocktailDetail:
+    """Load verified details by ID and attach the current editorial edition."""
     recipe = database.get_cached_cocktail(cocktail_id)
     if recipe is None:
         recipe = provider.get_by_id(cocktail_id)
@@ -25,7 +26,8 @@ def detail(cocktail_id: str) -> CocktailDetail:
     return recipe
 
 
-def parallel_details(ids):
+def parallel_details(ids: list[str]) -> tuple[list[CocktailDetail], list[str]]:
+    """Preserve request order and report failed IDs alongside successful lookups."""
     ids = list(dict.fromkeys(ids))
     if len(ids) > 12:
         raise DomainError("At most 12 recipes per batch")
@@ -48,7 +50,7 @@ def parallel_details(ids):
         batch_slots.release()
 
 
-def ingredient_search(ingredient):
+def ingredient_search(ingredient: str) -> tuple[list[CocktailSummary], str | None]:
     """Supplement a sparse V1 filter with bounded, ingredient-verified discovery."""
     term = " ".join(ingredient.casefold().split())
     try:
