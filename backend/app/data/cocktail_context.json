@@ -1,0 +1,136 @@
+{
+  "related": {
+    "14588": {
+      "title": "The Bushwacker’s journey to Florida",
+      "summary": "The Sandshaker on Pensacola Beach traces its Bushwacker to a visit to St. Thomas. Back in Florida, the bar experimented until it had its own version of the frozen drink.",
+      "source_title": "Sandshaker · The Bushwacker",
+      "source_url": "https://www.sandshaker.com/bushwacker"
+    },
+    "15300": {
+      "title": "The Long Island in the 1970s",
+      "summary": "The classic Long Island Iced Tea gained popularity in the 1970s. Its mix of cola and spirits is well documented, though accounts of who invented it disagree.",
+      "source_title": "Liquor.com · Long Island Iced Tea",
+      "source_url": "https://www.liquor.com/recipes/long-island-iced-tea/"
+    },
+    "15423": {
+      "title": "A beer and a shot",
+      "summary": "This recipe puts tequila alongside lager. A comparable bar order is the Boilermaker, traditionally served as beer paired with a shot of whiskey.",
+      "source_title": "Liquor.com · Boilermaker",
+      "source_url": "https://www.liquor.com/recipes/boilermaker/"
+    },
+    "16262": {
+      "title": "Whisky and coffee at Foynes",
+      "summary": "H.D. pairs coffee with whisky and Irish cream. Irish Coffee has its own history. In 1943, chef Joe Sheridan added Irish whiskey to coffee for passengers whose flight had turned back to Foynes.",
+      "source_title": "Foynes Flying Boat Museum · Irish Coffee Origins",
+      "source_url": "https://flyingboatmuseum.com/irish-coffee-centre/"
+    }
+  },
+  "ingredients": [
+    {
+      "names": [
+        "grenadine"
+      ],
+      "note": {
+        "title": "Grenadine began with pomegranates",
+        "summary": "French apothecaries once used pomegranate syrup to disguise the taste of medicine. By the early 1800s, Parisian drink makers had found a place for grenadine behind the counter.",
+        "source_title": "The Oxford Companion to Spirits & Cocktails · Grenadine",
+        "source_url": "https://www.spiritsanddistilling.com/dictionary/acref-9780199311132-e-802"
+      }
+    },
+    {
+      "names": [
+        "apricot brandy"
+      ],
+      "note": {
+        "title": "Reading an old bar label",
+        "summary": "Cocktail recipes often use “apricot brandy” for a sweet apricot liqueur. Apricot eau-de-vie is a different ingredient, distilled from fermented fruit.",
+        "source_title": "Difford’s Guide · Apricot Brandy Liqueurs",
+        "source_url": "https://www.diffordsguide.com/beer-wine-spirits/category/190/apricot-brandy-liqueurs"
+      }
+    },
+    {
+      "names": [
+        "jägermeister",
+        "jagermeister"
+      ],
+      "note": {
+        "title": "Inside Jägermeister",
+        "summary": "The maker traces its herbal liqueur to a blend of 56 ingredients. They include spices, roots and herbs.",
+        "source_title": "Jägermeister · Original",
+        "source_url": "https://www.jagermeister.com/products/jagermeister"
+      }
+    },
+    {
+      "names": [
+        "ginger",
+        "fresh ginger",
+        "ginger root"
+      ],
+      "note": {
+        "title": "The part of ginger we use",
+        "summary": "What a recipe calls ginger root is botanically a rhizome. It is the plant’s underground stem and the source of the spice.",
+        "source_title": "Royal Botanic Gardens, Kew · Ginger",
+        "source_url": "https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:798372-1/general-information"
+      }
+    },
+    {
+      "names": [
+        "maraschino cherry",
+        "maraschino cherries"
+      ],
+      "note": {
+        "title": "How Oregon changed the cocktail cherry",
+        "summary": "In the 1920s, food scientist Ernest Wiegand developed a way to make maraschino cherries from Oregon’s Royal Anne crop. That work helped shape a familiar cocktail garnish.",
+        "source_title": "Oregon State University · Food processing begins with a cherry on top",
+        "source_url": "https://archive.progress.oregonstate.edu/winter-2014/timeline/food-processing-begins-cherry-top"
+      }
+    },
+    {
+      "names": [
+        "gin",
+        "dry gin",
+        "london dry gin"
+      ],
+      "note": {
+        "title": "The aroma that identifies gin",
+        "summary": "Juniper berries give gin its pine-like aroma. Distillers can layer in other botanicals, so two gins can smell quite different while sharing this defining ingredient.",
+        "source_title": "Wine & Spirit Education Trust · Gin’s botanical blueprint",
+        "source_url": "https://www.wsetglobal.com/news-insights/insight-opinion/gins-botanical-blueprint/"
+      }
+    },
+    {
+      "names": [
+        "rum",
+        "light rum",
+        "white rum",
+        "dark rum",
+        "amber rum",
+        "gold rum",
+        "aged rum",
+        "151 proof rum",
+        "spiced rum"
+      ],
+      "note": {
+        "title": "Rum starts with sugar cane",
+        "summary": "The raw material for rum can be fresh cane juice or a product of sugar making, such as molasses. Both routes begin with sugar cane.",
+        "source_title": "The Oxford Companion to Spirits & Cocktails · Rum",
+        "source_url": "https://www.spiritsanddistilling.com/dictionary/acref-9780199311132-e-1170"
+      }
+    },
+    {
+      "names": [
+        "tequila",
+        "blanco tequila",
+        "reposado tequila",
+        "anejo tequila",
+        "añejo tequila"
+      ],
+      "note": {
+        "title": "From blue agave to tequila",
+        "summary": "Tequila producers use the heart of the blue agave. They cook it, ferment its extracted sugars and distil the result in designated regions of Mexico.",
+        "source_title": "Consejo Regulador del Tequila · Our Tequila",
+        "source_url": "https://www.crt.org.mx/en/our-tequila/"
+      }
+    }
+  ]
+}

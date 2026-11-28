@@ -1,196 +1,100 @@
-# SipWise 开发与 GitHub 协作手册
+# SipWise development and acceptance
 
-适用仓库 [EachJohnnn/SipWise](https://github.com/EachJohnnn/SipWise) · MVP · 2026-11-12
+SipWise is the Cocktail Variation of the Global Recipe & Meal Data coursework. Haohan owns workstream A and Yichi owns workstream B. Each has 23 points. Use dependency order until the course publishes a submission date. [Team repository](https://github.com/EachJohnnn/SipWise) · [Research proposal](https://chatgpt.com/library?file_id=libfile_03a6f707b63881918d50c0e2f8f9fdd7&account_id=personal)
 
-**负责人 A 为昊翰，负责人 B 为 Yichi。** A 和 B 是模块负责人的代称，建 Issue 时分配给实际 GitHub 账号。提交日期待课程公布，本手册按依赖关系和验收条件排期。
+## Scope and architecture
 
-## 1. MVP 范围
+The local, single-user app offers recipe discovery, editorial stories, favorites, weekly planning, a tasting journal and insights. Each collaborator runs a separate SQLite database. Login, per-user isolation and cross-device synchronization are outside the MVP.
 
-SipWise 是本地运行的单用户 Web 应用。Vue 3、Axios 和 ECharts 负责界面与图表，FastAPI 提供 JSON API，SQLite 保存当前这台电脑上的配方缓存、饮用记录、偏好和已保存计划。TheCocktailDB 和 LLM 由 FastAPI 调用。两人各有一套本地数据库，通过 GitHub 同步代码和测试样例。
-
-| 功能 | MVP 验收范围 |
+| Component | Responsibility |
 |---|---|
-| 配方探索 | 支持按名称或单一原料找酒、按含酒精类型筛选、随机探索。详情展示图片、杯型、原料及原始用量、制作说明、来源和有出处的背景故事 |
-| 饮用日历 | 新增、查看、修改、删除实际饮用记录。记录日期、份数、可选评分、风味标签和备注 |
-| 统计与偏好 | 展示基础风味统计，以及有数据支持的热量和纯酒精估算。偏好包含风味、现有原料和计划限制 |
-| AI 每周计划 | 从真实配方筛选和排序，生成可编辑的草稿。后端验证后保存，支持鸡尾酒、无酒精饮品和无饮品日期。模型失败时展示规则排序结果 |
-| 本地数据 | 数据在同一台机器重启后可重新打开。账号登录、身份认证、按用户隔离和跨设备同步放入后续版本 |
+| Vue 3, Axios and ECharts | Discover, recipe and random views, favorites, seven-day planner, journal, insights. Navigation, request states, asynchronous image decoding and chart rendering. Vite proxies the development API. FastAPI serves the production build. |
+| FastAPI | Routers validate inputs. Catalog services call TheCocktailDB, normalize recipes and attach sourced stories. Personal services implement favorites, logs, estimates, stats, preferences and plans. Pydantic types define the wire contract. |
+| SQLite | Persists recipe cache, favorites, tasting entries, preferences and confirmed schedules. Database operations use foreign keys and write transactions. |
+| Optional model | Server-side OpenAI-compatible chat completions. Real candidate IDs and dates constrain a seven-day plan. Failed generation returns rule-ranked candidates for manual scheduling. |
+| Design tooling | Project-local UI/UX Pro Max scripts, reference data and MIT license in tools/ui-ux-pro-max. AGENTS.md records the upstream revision and runnable commands. Tooling runs during design. The application runs independently. |
 
-最终演示走一条完整路径：**搜 Negroni → 打开配方和故事 → 记录实际饮用 → 查看统计 → 生成、修改并保存下一周计划**。
+### Data model
 
-## 2. 开发阶段与验收
+| Table | Keys, fields and rules |
+|---|---|
+| cocktails | Stable upstream text ID is the primary key. payload_json stores normalized recipe details. is_live marks recipes retrieved from the real catalog. Old fixture records remain misses until refreshed. |
+| ingredient_discovery | Bounded cache of up to 192 supplemental results, keyed by ingredient, search field and query. A result is fresh for one hour. An unsuccessful refresh can reuse verified entries up to seven days old and sets a partial-results header. |
+| favorites | cocktail_id is both primary key and foreign key. An existing favorite can be added again safely. created_at orders the saved collection. |
+| drink_logs | ID, cocktail_id, consumed_at in UTC, positive servings, optional 1–5 rating, tags, notes and separate estimated energy/alcohol fields. Shanghai local time determines calendar months. |
+| user_preferences | One row holds preferred flavors, pantry, exclusions, alcohol-free preference, maximum weekly alcoholic days and optional kcal cap. |
+| weekly_plan_items | One slot per date, Monday week_start, type, nullable cocktail_id and reason. Actual drinks reference recipes. An unscheduled date has a null ID. Weeks persist independently. |
 
-采用企业团队常见的分阶段交付方式。开工前约定需求与接口，每个功能进入 Issue，经过实现、审查和验证后合并。每阶段结束时，两人在 `main` 上走一遍验收流程并在对应 Milestone 留下结果。某个阶段仍在收尾时，下一阶段里依赖已满足的任务可以开始。
+The schema and migration are in `backend/app/database.py` and `backend/app/data/local_schema.sql`. Project directories follow their runtime roles: routes and validators in `backend/app`, business logic in `services`, editorial/reference data in `data`, API wrappers, components and views in `frontend/src`, tests in both projects. [REST contract and examples](api-contract.md)
 
-| 阶段 / GitHub Milestone | 交付物 | 阶段验收 |
+### Catalog, concurrency and editorial policy
+
+1. A single ingredient triggers the free filter request. Fewer than six distinct IDs permit supplemental name and one initial-letter lookup, with a second spelling for whisky/whiskey. Supplemental recipes must contain an exact normalized ingredient or a recognized whiskey style. Results are merged by ID. Short lists, skipped enrichment under load and catalog limits can all affect coverage. Multi-ingredient Premium search is outside this version.
+2. Detail lookup opens all 15 slots with measures paired by index. Missing measures and origin information remain unknown. The production catalog path never serves the development fixture as a successful upstream response. Random tries three draws, then up to three verified alcoholic candidates from the free classification list. It can exclude the previous ID.
+3. FastAPI dispatches synchronous route work off the event loop. Shared recipe workers use a four-thread pool, two admitted batches and four upstream HTTP slots. Detail batches accept up to 12 IDs and isolate an individual failure. Upstream calls have a five-second socket timeout, one retry for transient errors and a queue limit. Vue cancels obsolete searches; recipe images load lazily and decode asynchronously. The editorial cover is loaded eagerly and bundled locally.
+4. Behind the drink first checks `cocktail_stories.json` by stable recipe ID for a drink-specific published account. Examples include After Dinner Cocktail (11010), Margarita (11007) and Negroni (11003). `cocktail_context.json` contains separately labeled related traditions and ingredient histories. Ingredient selection uses exact normalized ingredient names in editorial priority order. A recipe note may use the catalog record when neither source applies. These alternatives preserve unknown origins. The service reads the current editorial edition even on a SQLite cache hit. Each entry links to its source. Model explanations belong to the planner. [Negroni recipe](https://www.thecocktaildb.com/drink/11003) · [Negroni history](https://www.liquor.com/recipes/negroni/) · [V1 fields](https://www.thecocktaildb.com/AGENTS.md#understanding-drink-records)
+5. The editorial interface uses burgundy, warm paper, amber, serif display headings, genuine cocktail photography and responsive search, weekly schedule and journal layouts. Inputs have labels, keyboard focus is visible and reduced-motion preferences disable image enlargement.
+
+### Planning and estimates
+
+- The planner reads up to 100 recent live cached recipes, recent ratings and flavor tags, then supplements from classification lists and the first available pantry ingredient, fetching at most 12 new details. It ranks at most 16 eligible candidates. Exclusions, per-drink calorie cap and zero alcoholic-day constraints filter before ranking.
+- OpenAI-compatible generation uses a 15-second timeout and requests short English reasons. A draft must cover seven distinct dates with supported types, IDs and weekly totals. The single FastAPI process retains up to 128 draft snapshots for 30 minutes. The UI permits substitutions. The save transaction verifies both original and current preferences before replacing a week. A manual day edit replaces only that slot. A restart preserves confirmed plans; pending drafts expire.
+- A journal entry represents consumption. Estimates use cited ingredient reference values, parsed volumes and servings. Units include ml, cl, dl, liters, US fl oz, teaspoons and tablespoons, with fractions and decimals. Unknown values propagate separately for kcal and grams of alcohol. Aggregates count coverage alongside known subtotals. A plan edit never creates a journal entry.
+- Configure the model in backend/.env. The process environment has priority. GET /plans/provider exposes presence of settings, and actual generation reports a validated model draft or a fallback explanation. [Setup and environment variables](../README.md)
+
+## Team milestones and issues
+
+| Milestone | Exit criteria |
+|---|---|
+| M0 · Requirements and design | Agree on wire examples, IDs, provenance, time handling, missing values, plan states and ownership. |
+| M1 · Foundation, recipes and stories | Both collaborators can start the app, find Negroni and open a recipe with and without a sourced story. |
+| M2 · Journal and insights | Entries survive restart. Edits and deletions change monthly statistics. Unknown estimates have visible coverage. |
+| M3 · Weekly plans | Generate, edit and reopen a week. Reject invalid IDs or limits. Confirm planning alone leaves consumption totals unchanged. |
+| M4 · Validation and delivery | Each collaborator reproduces the demo on a clean checkout, reviews failure states and agrees on a submission tag. |
+
+| Issue | Milestone | Owner / points | Dependencies | Deliverable and acceptance |
+|---|---|---|---|---|
+| D01 | M0 | A / 3 | — | Repository setup, data model, service config, route drafts and ignored runtime files. |
+| D02 | M0 | B / 3 | Coordinate with D01 | Page flows, examples, story placement and acceptance cases approved together. |
+| D03 | M1 | A / 5 | D01–02 | Live catalog, normalization, detail cache, discovery and random routes. Empty and upstream failure have separate outcomes. |
+| D04 | M1 | B / 5 | D01–03 | Discover, filters, complete recipe and surprise view, with loading, empty and error states. |
+| D05 | M1 | A / 2 | D03 | Join editorial stories by upstream ID. Return null when no source is available. |
+| D06 | M1 | B / 2 | D02, D05 | Verify and display drink-specific stories, related traditions and ingredient notes with distinct labels and source links. |
+| D07 | M2 | B / 5 | D01–03 | Journal CRUD and Vue calendar with rating, serving and ID validation. Split data routes and calendar UI into reviewable PRs. |
+| D08 | M2 | A / 3 | D03, align with D07 | Cited ingredient reference table, scalable estimates, explicit unknowns. |
+| D09 | M2 | A / 2 | D07–08 | Flavor frequencies and monthly intake subtotals with per-metric coverage. |
+| D10 | M3 | A / 3 | D03, D09 | Persist preferences, rank real IDs, call the model, validate its draft and recover from upstream failure. |
+| D11 | M3 | A / 2 | D10 | Save an entire validated week atomically, reopen it and update the same week. |
+| D12 | M3 | B / 3 | D10–11 | Planner, preferences, model status, generation, manual edits, confirmation and fallback UI. |
+| D13 | M3 | B / 2 | D10–12 | Regression cases for unknown IDs, duplicate dates, weekly limit and no journal side effects. |
+| D14 | M4 | A / 3 | M1–3 | API regression tests, configuration and reproducible startup documentation. |
+| D15 | M4 | B / 3 | M1–3 | Live demo, browser checks, source archive and team release sign-off. |
+
+Create issues with an assignee, milestone, dependencies and acceptance criteria. Start from an up-to-date main branch in a clean working tree, create a feature branch and commit the relevant files. Push the branch and open a PR with the issue number, change summary, reproduction steps and actual test results. The other collaborator reviews and reruns the feature. Resolve conflicts on the feature branch and rerun the affected tests before merging. If permissions allow, require one approval on main. Track exit criteria at each milestone. Commit only source, examples and tests. Credentials and personal SQLite data belong on the local machine.
+
+## Course acceptance record
+
+Checks run on November 19, 2026. Controlled regression tests replace external responses, exercise the real FastAPI routes and use temporary SQLite databases. The separate live demo contacts TheCocktailDB.
+
+| Coursework requirement | Implementation | Evidence |
 |---|---|---|
-| M0 · 需求与设计 | MVP 范围、API 示例、数据模型、仓库基础规则、Issue 分派 | 两人确认配方 ID、故事来源、日志时间、周计划状态和缺失值约定。确定演示配方与候选数据 |
-| M1 · 基础架构、配方和故事 | Vue、FastAPI、SQLite 启动流程，Discover 页面，配方详情与故事数据 | 两人均能从全新克隆启动项目。搜索并打开 Negroni，配方和故事均有出处。无故事的配方仍可完整展示 |
-| M2 · 日历与统计 | 饮用日志 CRUD、日历、摄入估算和基础风味统计 | 新增后重启仍可见。修改或删除后统计更新。缺失数据清楚显示，摄入统计按实际日志计算 |
-| M3 · AI 每周计划 | 偏好、候选排序、LLM 草稿、审阅与保存、失败回退 | 用户能生成、编辑和重开计划。错误 ID 或超限请求被拦截。仅保存计划时，实际摄入统计保持原值 |
-| M4 · 测试与交付 | 核心回归用例、启动说明、演示数据、发布版本 | 两人各自从全新克隆按 README 跑通演示。检查错误提示和回退，确认用于提交的 Git tag |
+| Complete recipe and origin | Recipe.vue, services/background.py, cocktail_stories.json and cocktail_context.json | Live detail with ingredients, instructions, image URL and sourced Negroni story. Regression cases cover sparse records, drink-specific stories, related traditions, ingredient matching, reading updated stories on cached details and consistent random/batch/detail responses. |
+| Interactive ingredient search | Discover, search controller, catalog.ingredient_search | Direct upstream Gin and Whisky filters each returned one. Live SipWise returned 21 Gin and 3 Whisky recipes in this run. Tests cover false title matches, deduplication, aliases, encoding, partial failure, empty results and API errors. |
+| Random alcoholic cocktail | Random route with exclusion and bounded fallback | Live demo retrieved two different alcoholic recipes. Regression cases cover non-alcoholic and optional-alcohol results and exhausted choices. |
+| Persistent favorites | Favorites, Recipe and SQLite favorites | Live favorite PUT and GET. Regression tests cover repeat saves, removal and reopening the database in a fresh Python process. |
+| Seven-day planner | Planner, daily update and whole-week transaction | Live demo saved and reopened seven days. Regression tests verify replacement, removal, different weeks, restart, simultaneous writes and rejection of invalid plans. |
+| Real asynchronous loading and concurrency | Thread pool, HTTP semaphore, cancelable Vue queries and independent images | Instrumented test reported four worker threads, peak four active lookups, nine successes and one isolated failure. Health stayed responsive while a lookup was pending. JS tests exercise navigation while waiting and stale responses. |
 
-本地开工顺序见 [README](../README.md)，字段和 JSON 样例见 [API 接口文档](api-contract.md)。启动骨架已提供，D03 和 D04 从本地样例扩展到真实服务和完整 Discover。
+The backend suite includes a cross-process JS/Python contract check. The frontend suite exercises the search state machine and Shanghai calendar behavior. The live demo also checked tasting logs, stats, preferences, real catalog candidates and rule-based planning. Regression tests exercise a controlled successful chat-completions response, malformed output and unapproved IDs. A production model call requires a configured provider. Reviewer approval, two independent clean-clone demonstrations and a release tag are team sign-off steps.
 
-先安排 M0、M1，后续根据两人每周可投入时间和课程日期填 GitHub Milestone。每次阶段验收后复盘 Issue 实际用时，重新分配下一阶段尚未开工的任务。
+### Executed checks
 
-## 3. 模块负责人和可直接建成 GitHub Issue 的清单
-
-A 主责配方服务和 AI 业务逻辑。B 主责 Discover、日历业务及 Planner 界面。统计由 A 负责，减少 B 在 M2 同时做日历、统计和界面的压力。两人都提交 Python 代码和测试，自己的代码由搭档审查。表中的任务编号用于文档依赖，建 Issue 后可替换为实际的 `#编号`。
-
-工作量用相对点数估计，1 点为小改动，2–3 点为一个小模块，5 点为含前后端的完整功能。各阶段初始估算均衡，**A 与 B 各 23 点**。如果某个 5 点任务卡住一个阶段，先拆成可独立验收的 PR，再把其中一项转给有空的成员。
-
-| 编号 | 阶段 | 负责人 / 点数 | Issue 标题与交付 | 依赖 | 验收条件 |
-|---|---|---|---|---|---|
-| D01 | M0 | A / 3 | 初始化仓库，草拟数据模型、路由和服务端配置约定 | 无 | `main` 有 README 和忽略规则。接口草案包含配方、日志、统计、偏好、周计划 |
-| D02 | M0 | B / 3 | 验证演示需求，整理页面流程、响应样例和测试清单 | 无，和 D01 联合定稿 | 两人确认页面对应的 API、故事的展示位置和首批样例 |
-| D03 | M1 | A / 5 | 在 FastAPI/SQLite 骨架上接入真实配方服务，完成搜索、筛选、详情、随机和缓存 | D01、D02 | 规范化配方字段。区分空搜索与上游故障。按 ID 读取完整配方 |
-| D04 | M1 | B / 5 | 在 Vue 骨架上完成 Discover 搜索、筛选、随机和详情页 | D01、D02，联调依赖 D03 | 先用示例 JSON 开发，随后接真实 API。空结果与失败均有界面状态 |
-| D05 | M1 | A / 2 | 实现按配方 ID 关联故事，在详情响应返回来源 | D03 的详情结构 | 同一响应能返回真实配方和对应故事。无故事返回 `null` |
-| D06 | M1 | B / 2 | 整理首批故事并完成详情页展示 | D02，联调依赖 D05 | 完成 3 款可查证故事，逐条核对配方 ID、出处和起源措辞 |
-| D07 | M2 | B / 5 | 完成日志模型、CRUD API 和日历界面 | D03，接口由 D01、D02 约定 | 能新增、编辑、删除并按月加载。校验份数、评分和配方 ID |
-| D08 | M2 | A / 3 | 建立原料参考数据，计算热量和纯酒精估算 | D03，和 D07 对齐日志字段 | 支持明确用量的样例。缺数据返回未知。验证份数缩放 |
-| D09 | M2 | A / 2 | 实现风味及摄入汇总 API 和基础 Insights 视图 | D07、D08 | 修改或删除后重新查询统计，结果同步更新。显示估算覆盖条数 |
-| D10 | M3 | A / 3 | 保存偏好，筛选与排序真实配方，生成 LLM 草稿和规则回退 | D03、D09 | 候选携带真实 ID。LLM 异常、非法输出或候选不足时有明确结果 |
-| D11 | M3 | A / 2 | 验证整周计划并保存，支持重开与更新 | D10 | 保存前重验日期、ID、条目类型和限制。同周重复保存时更新同一计划 |
-| D12 | M3 | B / 3 | 实现 Planner 页面、偏好输入、草稿编辑、保存和回退视图 | 可用样例先做，联调依赖 D10、D11 | 从界面完成生成、编辑、保存和重开，能处理空候选和模型失败 |
-| D13 | M3 | B / 2 | 测试非法 ID、重复日期、超限和计划对日志的影响 | D10、D11、D12 | 记录可复现测试结果。验证计划保存不创建饮用日志 |
-| D14 | M4 | A / 3 | 完成 API 回归、配置与 README 启动说明 | M1–M3 | 用干净环境复跑后端测试。记录外部服务与环境变量配置 |
-| D15 | M4 | B / 3 | 完成演示脚本、浏览器回归和交付打包 | M1–M3 | 从全新克隆走完演示，记录预期行为与实测结果，双方确认发布版本 |
-
-D07 建议拆成「后端 CRUD」和「Vue 日历」两个 PR。M2 开始时，B 先给出可运行的日志接口和样例，A 先用样例实现汇总，待 SQLite 流程合入再做真实联调。
-
-## 4. 配方与故事放在哪里
-
-把老师提出的要求放进 **M1 的 Discover → 配方详情**。先展示配方和制作说明，旁边或下方展示「背后的故事」。M3 的推荐卡片复用同一个详情入口。
-
-- **配方**来自 TheCocktailDB。列表可使用摘要，详情按 `idDrink` 查询。将同序号的原料与用量配对，保留顺序和原始单位，缺用量时保留空值。在详情标注配方及图片出处。
-- **故事**由团队根据可查证资料用自己的话撰写。TheCocktailDB 的公开 V1 文档和样例未提供可依赖的鸡尾酒故事字段。先覆盖 Negroni 和另外两款由团队核实的演示配方。起源说法有争议时，用「一种常见说法」等明确措辞。
-- **数据关联**使用 `backend/app/data/cocktail_stories.json`，以 TheCocktailDB 配方 ID 为键。保存 `summary`、`source_title`、`source_url`。FastAPI 组合配方和故事，Vue 直接渲染返回值。无故事时显示「暂无经核实的背景故事」。
-- **验收对照**打开 Negroni（`11003`），配方链接指向 TheCocktailDB，故事链接指向历史资料。再打开一款未收录故事的鸡尾酒，确认它的原料和步骤依然可见。LLM 的个性化推荐理由显示在 Planner，由该功能单独生成。
-
-首个可核实案例见 [TheCocktailDB · Negroni 配方](https://www.thecocktaildb.com/drink/11003-negroni-cocktail) 和 [Liquor.com · Negroni 背景](https://www.liquor.com/recipes/negroni/)。字段和查询方式见 [TheCocktailDB API 文档](https://www.thecocktaildb.com/api.php) 和 [完整配方字段说明](https://www.thecocktaildb.com/AGENTS.md#understanding-drink-records)。
-
-## 5. 开发接口与数据约定
-
-### 目录与职责
-
-| 路径 | 内容 |
+| Check | Observed result |
 |---|---|
-| `frontend/src/views/`、`components/`、`api/` | 页面、复用组件、Axios 请求封装 |
-| `backend/app/routers/`、`schemas/` | FastAPI 路由和输入输出校验 |
-| `backend/app/services/`、`models/` | 配方、日志、统计、推荐业务逻辑和 SQLite 数据模型 |
-| `backend/app/data/` | 经核实的故事数据和带来源的原料参考数据 |
-| `backend/tests/` | 单元和 API 测试、可提交的模拟数据 |
-| `docs/` | 本手册、双方核准的接口示例和演示流程 |
-
-### 接口约定
-
-路径以 `/api/v1` 为前缀。下表是实施起点。D01 和 D02 一起核准 [接口文档](api-contract.md) 中的请求、响应与错误示例。双方先按样例并行开发，接口有变动时在同一个 PR 更新样例和相关测试。
-
-| API | 输入与结果 |
-|---|---|
-| `GET /cocktails/search?name=Negroni` | 按名称返回摘要数组。没有结果时返回空数组 |
-| `GET /cocktails?ingredient=Gin`、`GET /cocktails?alcoholic=false` | 按单一原料或含酒精状态筛选。摘要点开后按 ID 查详情 |
-| `GET /cocktails/random`、`GET /cocktails/{id}` | 返回完整配方、`recipe_source_url` 和可空的 `story` |
-| `GET /logs?month=YYYY-MM`、`POST /logs` | 按月列出日志。新增时提交 `cocktail_id`、`consumed_at`、`servings`、可选评分、风味标签和备注 |
-| `PATCH /logs/{id}`、`DELETE /logs/{id}` | 修改或删除实际日志。修改用量或配方时重算估算字段 |
-| `GET /stats/summary?month=YYYY-MM` | 返回记录数、估算总量、热量与酒精各自的覆盖条数及风味分布 |
-| `GET /preferences`、`PUT /preferences` | 获取或更新本地偏好，包括风味、现有原料和计划约束 |
-| `POST /plans/generate` | 返回可编辑草稿、草稿 ID 和可替换的候选配方，或返回规则排序结果。生成过程不写入计划表 |
-| `GET /plans?week=YYYY-MM-DD`、`POST /plans` | 查询某周的计划。提交草稿 ID 与已确认的整周安排，校验后在同一事务中保存。重复保存同一周会替换该周安排 |
-
-详情响应中的故事结构示意：
-
-```json
-{
-  "id": "11003",
-  "name": "Negroni",
-  "recipe_source_url": "https://www.thecocktaildb.com/drink/11003-negroni-cocktail",
-  "story": {
-    "summary": "一种流传较广的说法将这款鸡尾酒的起源追溯到佛罗伦萨，与 Americano 的改配有关。",
-    "source_title": "Liquor.com · Negroni",
-    "source_url": "https://www.liquor.com/recipes/negroni/"
-  }
-}
-```
-
-完整配方还包含图片、酒精分类、杯型、原料数组和制作说明。保留上游酒精分类中的可选或未知情况，无法确认无酒精的配方不得进入无酒精计划项。后端以稳定字符串保存上游配方 ID。
-
-### 数据与业务边界
-
-| 表 | 用途与规则 |
-|---|---|
-| `cocktails` | 以配方 ID 为主键缓存标准化配方。其他表用该 ID 关联 |
-| `drink_logs` | 仅存实际饮用记录。份数大于零，可选评分为 1–5。API 接收带时区时间，按约定的应用时区划分日历月份 |
-| `user_preferences` | 本机一份偏好，供 UI 与推荐流程读取 |
-| `weekly_plan_items` | 以周一为周起点、日期为条目定位，同一天最多一条。`no_drink` 的配方 ID 为空，其他类型须指向真实且符合类型的配方 |
-
-- 估算由 Python 根据原料参考数据和份数计算，热量和酒精分别判断能否估算。未知值返回 `null`。统计展示已知小计及覆盖条数，整组没有可用估算时显示未知。
-- LLM 草稿先做结构校验，再检查日期、短名单中的配方 ID、条目类型和整周限制。FastAPI 在内存按草稿 ID 保留候选、周起点和约束。保存时使用该服务端记录校验用户修改。进程重启后，未保存草稿需要重新生成，已保存计划可正常查看。生成成功和规则回退在 API 中使用明确的状态值。
-- 错误响应提供可识别的错误码。配方或日志不存在返回 404，字段校验失败返回 422，草稿已失效返回 409。上游响应异常与服务暂时不可用分别处理，前端对应展示提示。
-
-## 6. GitHub 操作
-
-### 首次初始化
-
-A 邀请搭档成为仓库协作者，由搭档接受并确认可以推送。A 先完成一次最小初始化提交，再由 B 克隆。若开工时仓库已经有提交，先同步现有 `main`，后续变更走普通 PR。
-
-```bash
-git clone https://github.com/EachJohnnn/SipWise.git
-cd SipWise
-git switch -c main
-```
-
-空仓库初始化时，按 [README](../README.md) 将启动骨架放入仓库根目录，验收后执行：
-
-```bash
-git add README.md .gitignore backend frontend docs
-git commit -m "chore: bootstrap SipWise local development"
-git push -u origin main
-```
-
-搭档随后运行前两条命令克隆并进入仓库。双方用 `git remote -v` 确认远端，用首次功能分支推送验证写权限。
-
-### 每个功能的日常流程
-
-1. 在 GitHub 创建 Issue，填负责人、Milestone、依赖和验收条件。存在前置依赖时链接实际 Issue。
-2. 工作区干净时，从最新的 `main` 建分支。以 `feature/cocktail-detail` 为例：
-
-   ```bash
-   git switch main
-   git pull --ff-only origin main
-   git switch -c feature/cocktail-detail
-   ```
-
-3. 实现和验证后，提交具体文件，再推送分支：
-
-   ```bash
-   git status
-   git add <本次修改的文件路径>
-   git commit -m "feat: add cocktail detail endpoint"
-   git push -u origin feature/cocktail-detail
-   ```
-
-4. 打开目标为 `main` 的 PR。在描述中写改动、复现步骤和测试结果，填 `Closes #实际编号`。搭档负责审查和复跑相关流程。
-5. 如遇冲突，作者在自己的分支执行 `git fetch origin` 和 `git merge origin/main`，与搭档核对冲突部分，解决后复跑相关测试并推送。通过审查后可以 squash merge，两人再同步 `main`。
-
-初始化后，团队按 PR 流程合并功能。仓库权限允许时，可配置 `main` 需要一个审批。README 记录两端的运行版本和命令。将 `.env`、密钥、本地 SQLite 数据库及其辅助文件、`.venv` 和 `node_modules` 加入忽略规则。提交 `.env.example` 和合成测试数据，供搭档独立启动与验证。
-
-## 7. 验收与发布
-
-| 检查 | 预期结果 |
-|---|---|
-| 配方详情与故事 | 有来源的样例能点击出处，无故事时显示清晰状态。配方原料和用量能与上游对应 |
-| 搜索为空或上游超时 | 空搜索和外部故障分别显示合适反馈 |
-| 日志 CRUD | 正份数与有效评分可保存。非法输入被拒绝。重启后数据仍在，修改与删除反映在统计中 |
-| 摄入与风味 | 用可重复的参考样例验证份数缩放、未知值和覆盖条数。风味随评分与标签更新 |
-| AI 计划 | 使用模拟 LLM 测非法 JSON、无效 ID、重复日期和超限。无可用模型时仍能看规则推荐 |
-| 端到端 | 用真实配方和已配置模型跑一次完整演示，再断开或模拟服务失败验证回退。记录模型、候选及结果，便于复现。上线演示前使用同一组偏好对照规则排序与 AI 草稿，人工检查风味理由是否对应候选，以及是否满足无酒精和日期约束 |
-
-每个 PR 的完成条件是验收条件可复现、相关测试通过、搭档完成审查。交付前从全新克隆跑完流程，在通过验证的 `main` 提交打 `v0.1.0` 标签。课程尚未确定截止日，Milestone 日期由两人根据实际进度填写。课题提出的顺序与异步请求对比可在主流程验收后加入性能实验。
-
-## 项目依据
-
-- [SipWise Research Proposal](https://chatgpt.com/library?file_id=libfile_03a6f707b63881918d50c0e2f8f9fdd7&account_id=personal)提供系统架构、核心流程和四个开发阶段。
-- 本手册加入开工前设计确认、GitHub 审查与验收流程，以及老师提出的配方与背景故事展示。
+| Behind the drink | On the local Vite site, Chromium opened the first Gin and Whisky matches from Discover, then checked the remaining cached recipes. All 11 pages displayed the expected English text, attribution label and source link. These records covered one drink-specific history, four related traditions and six ingredient histories. The backend suite passed 27 tests, the frontend suite passed 10 tests and the production build succeeded. Browser checks used cached real recipes. |
+| Backend, frontend and production build | 23 Python tests and 9 Node tests passed, including a JS/Python contract and subprocess persistence. Vite built the production bundles. Ruff passed. Runtime versions were Python 3.12.15 and Node 22.23.5. |
+| Interactive browser | Playwright drove a dedicated local Chromium engine through the built app and a temporary database. Passed ingredient/name search, detail, favorite, journal, insights, planner reload and removal, random exclusion, and injected empty/error/loading states. Navigation worked during an outstanding request. |
+| Responsive layout | Browser measurements found no horizontal overflow on Discover, recipe, favorites, journal, planner and insights at 375, 768, 1024 and 1440 pixels. The review also exercised Show more, a real Whisky search, chart rendering, rule-generated candidates and weekly confirmation. |
+| Fresh source archive and model transport | Both suites passed from an extracted copy. With a separate backend/.env and a controlled OpenAI-compatible HTTP server on loopback, the live demo retrieved actual cocktail data, sent the configured model ID and bearer header, accepted a seven-day draft, saved it and read it back. The user's real provider remains unconfigured. |
+| External failure recovery | An earlier live run encountered HTTP 503 on random discovery. The random path now tries the independent alcoholic list after a failed random endpoint. A regression test covers that case and the subsequent live demo returned two different alcoholic recipes. |
+| Design and language | All 49 bundled upstream design files matched their Git blob hashes. The design-system and Vue queries executed. A source scan found no Han characters in the app, tests, README or project documentation. The original vendor dataset retains its upstream examples. |

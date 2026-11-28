@@ -6,7 +6,7 @@ from pydantic import BaseModel
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
     database: Literal["ok"] = "ok"
-    catalog: Literal["fixture"] = "fixture"
+    catalog: Literal["live", "cache_only"] = "live"
 
 
 class CocktailSummary(BaseModel):
@@ -27,6 +27,11 @@ class Story(BaseModel):
     source_url: str
 
 
+class BackgroundNote(Story):
+    kind: Literal["related", "ingredient", "recipe"]
+    title: str
+
+
 class CocktailDetail(CocktailSummary):
     category: str | None
     glass: str | None
@@ -34,3 +39,4 @@ class CocktailDetail(CocktailSummary):
     instructions: str | None
     recipe_source_url: str
     story: Story | None
+    background_note: BackgroundNote | None = None

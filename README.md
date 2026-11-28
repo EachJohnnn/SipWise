@@ -1,93 +1,78 @@
 # SipWise
 
-双人课程项目，使用 Vue 3、FastAPI 和 SQLite。本启动版本能通过网页搜索两条本地鸡尾酒样例，并显示配方详情与背景故事。开发阶段、接口和后续分工见 [开发手册](docs/development-plan.md)与 [API 接口文档](docs/api-contract.md)。
+SipWise is a single-user cocktail journal. Search by an ingredient in your cabinet, open a complete recipe, save favorites, schedule drinks and record what you actually tasted. Insights summarize journal entries, flavor tags and available estimates. The app uses Vue 3, Axios, ECharts, FastAPI, SQLite and the official TheCocktailDB V1 JSON API.
 
-## 1. 第一次把骨架放进 GitHub
+## Run on a Mac
 
-将 `SipWise-starter.zip` 下载到本机，下面以 macOS 的 Downloads 路径为例。选择一个还没有 `SipWise/` 目录的父目录执行：
+Open `SipWise.code-workspace` in VS Code. On a configured Mac, each new integrated zsh terminal activates the named `sipwise` environment. The workspace uses Conda's zsh initialization and its `default_activation_env` setting (tested with Conda 26.5.3). Python and Node share the project-local prefix `.conda/envs/sipwise`.
 
-```bash
-git clone https://github.com/EachJohnnn/SipWise.git
-unzip "$HOME/Downloads/SipWise-starter.zip" -d SipWise
-cd SipWise
-git switch -c main
-```
-
-如果本地已经有克隆目录，将压缩包解压到那个目录。已有 Git 提交时，先同步已有分支，然后通过 PR 放入骨架。确认根目录能看到 `README.md`、`backend/`、`frontend/` 和 `docs/`。运行下面第 2、3 节验收，空仓库的首次提交随后执行：
+On a fresh checkout, run the following once from the project root in a Conda-initialized terminal.
 
 ```bash
-git status --short
-git add README.md .gitignore backend frontend docs
-git diff --cached --stat
-git commit -m "chore: bootstrap SipWise local development"
-git push -u origin main
+export CONDA_ENVS_PATH="$PWD/.conda/envs"
+conda create -y --prefix "$CONDA_ENVS_PATH/sipwise" -c conda-forge python=3.12 nodejs=22 pip
+conda activate sipwise
+python -m pip install -r backend/requirements-test.txt
+(cd frontend && npm ci && npm run build)
 ```
 
-## 2. 本机启动
-
-准备 Git、Python 3.12 和 Node.js 22.x（至少 22.12）或 24.x。项目在本机运行，SQLite 由 Python 内置模块访问，数据库文件由 FastAPI 启动时创建。这个阶段只需启动两个本地进程。Docker、云部署、LLM 和第三方 API 密钥留到相应功能阶段。
-
-**终端 A · FastAPI**
-
-从仓库根目录执行。macOS 与 WSL 使用下面的 Bash 命令：
+From the activated workspace terminal, start the application with:
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+(cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000)
 ```
 
-**终端 B · Vue**
+In an ordinary terminal you can activate by absolute path, or run `export CONDA_ENVS_PATH="$PWD/.conda/envs"` from the project root and then `conda activate sipwise`. In Finder, open `SipWise.code-workspace` with VS Code, or use `code SipWise.code-workspace` in a terminal. Open a fresh integrated terminal if one was already running before setup. Rebuild after frontend changes. Stop the server with Ctrl+C. [Application](http://127.0.0.1:8000/) · [Interactive API](http://127.0.0.1:8000/docs)
 
-打开另一个终端，从仓库根目录执行：
+For frontend development, run FastAPI on port 8000 and `npm run dev` in a second terminal in `frontend/`. Open [Vite on port 5173](http://127.0.0.1:5173/). It proxies requests under `/api` to FastAPI on port 8000. Set `SIPWISE_BACKEND_URL` when launching Vite to select another backend. An existing Python 3.12 virtual environment and Node 22.12+ (22.x) or 24.x can also run these commands.
+
+## Configure the weekly planner
+
+**Save preferences** calls the local API and persists settings in SQLite. The default weekly allowance is **zero days with alcohol**. Increase it in **Planner → Planning preferences** and save before scheduling alcoholic drinks. Each date has one drink slot. Saving a new selection replaces that date’s drink.
+
+**Generate weekly draft** is the action that contacts the optional model. Copy the example once and enter the settings for your own OpenAI-compatible service.
 
 ```bash
-cd frontend
-npm ci
-npm run dev
+test -f backend/.env || cp backend/.env.example backend/.env
 ```
 
-打开 [SipWise 网页](http://127.0.0.1:5173) 和 [FastAPI Swagger](http://127.0.0.1:8000/docs)。如后端端口有冲突，修改启动命令的端口和 `frontend/vite.config.js` 的代理目标，使两边一致。终端使用 `Ctrl+C` 停止服务。
-
-## 3. 两个人都验收一次
-
-1. 网页显示「FastAPI 与 SQLite 已连接 · 本地样例」。
-2. 搜 `Negroni`，点结果，看到三种原料、制作说明和有出处的故事。
-3. 搜 `Margarita`，点结果，看到缺失用量的提示和「暂无经核实的背景故事」。
-4. 搜一个不存在的酒名，看到空结果提示。
-5. 在 Swagger 执行 `GET /api/v1/health`，看到 `catalog: fixture`。本地 SQLite 文件在 `backend/var/sipwise.sqlite3`。
-
-也可以直接验证 Vite 代理和详情接口：
-
-```bash
-curl -fsS http://127.0.0.1:5173/api/v1/health
-curl -fsS 'http://127.0.0.1:8000/api/v1/cocktails/search?name=Negroni'
-curl -fsS http://127.0.0.1:8000/api/v1/cocktails/11003
-```
-
-## 4. 从骨架分头开发
-
-| 人 | 第一条分支 | 先修改哪里 | 第一次提交的验收条件 |
-|---|---|---|---|
-| 昊翰 | `feature/cocktail-api` | `backend/app/routers/cocktails.py`。新增 `backend/app/services/cocktail_service.py` 封装 TheCocktailDB，完成字段映射与缓存，并移除骨架中自动写入样例的启动逻辑 | 搜索和详情切到真实配方数据，返回字段仍符合接口文档。真实调用与异常处理可独立测试 |
-| Yichi | `feature/discover-ui` | `frontend/src/App.vue`。按页面和组件整理搜索、结果和详情，继续调用 `frontend/src/api/client.js` | 对着现有样例接口完成列表和详情。加载、无结果、缺故事和失败状态均可验证 |
-
-两人都从最新 `main` 创建自己的分支。前端合并前用骨架样例开发，后端接通真实数据后一起回归搜索和详情。故事来源确认后，Yichi 提交文字与来源，昊翰在详情接口按配方 ID 合入。
-
-后续 M2 由 Yichi 负责日志 API 与日历，昊翰负责估算与统计。M3 再加入偏好与计划。两人通过 GitHub 同步代码、接口文档、依赖锁文件和测试样例。各自 SQLite 数据、虚拟环境、依赖安装目录和密钥留在本机。
-
-## 5. 首次会改到的文件
-
-| 文件 | 作用 |
+| Setting in backend/.env | Value |
 |---|---|
-| `backend/requirements.txt` | 固定后端直接依赖 |
-| `backend/app/main.py` | 创建 FastAPI、启动数据库、挂载路由和健康检查 |
-| `backend/app/database.py` | 创建并访问本地 SQLite，写入启动样例 |
-| `backend/app/routers/cocktails.py`、`schemas.py` | 搜索与详情接口、请求和响应结构 |
-| `backend/app/data/cocktails_fixture.json` | 可重复的两条配方样例 |
-| `frontend/package.json`、`package-lock.json` | 固定前端依赖，供 `npm ci` 使用 |
-| `frontend/vite.config.js` | 开发服务器与 `/api` 代理 |
-| `frontend/src/App.vue`、`src/api/client.js` | 可验收的初始界面和 Axios 客户端 |
-| `.gitignore` | 排除本地 SQLite、环境文件、依赖与构建产物 |
+| COCKTAILDB_KEY | Defaults to educational key 1 |
+| SIPWISE_CATALOG_OFFLINE | Set to 1 for a session with no upstream network access. Ingredient search can use verified local records, and opened recipes retain their cached details. |
+| SIPWISE_DB | Optional absolute SQLite path. Default is backend/var/sipwise.sqlite3 |
+| SIPWISE_LLM_BASE_URL | Provider base including the API version, for example http://127.0.0.1:18080/v1 for a tunnel listening there |
+| SIPWISE_LLM_MODEL | Exact model ID accepted by that provider |
+| SIPWISE_LLM_API_KEY | Bearer token for providers that require one |
+
+FastAPI reads this file at startup. Exported process settings take precedence. Restart FastAPI after editing. **Planner → Plan suggestions** displays whether the model settings are present. A successful generation displays **AI draft**. A missing configuration, unreachable service or rejected draft yields ranked candidates with an explanation. A draft requires eligible recipes. The server appends `/chat/completions` to the base and keeps credentials server-side.
+
+## Discover and record
+
+- For ingredient searches the app queries the live free filter. When fewer than six unique results come back, it can check full recipes from name and first-letter searches. It matches actual ingredient slots and deduplicates by drink ID. Whisky and whiskey also match common named whiskey styles. A verified supplemental query is reused for one hour. If a refresh fails, recent cached matches can be included and a partial-results notice offers a retry. The result count covers the requests made and can vary.
+- Open a card for measures, instructions, classification, glassware and source. Under **Behind the drink**, After Dinner Cocktail compares a 1930 printed recipe with the current version. Other entries include Margarita, Negroni and Gin Basil Smash. For 3-Mile Long Island Iced Tea and H.D., the page identifies the related tradition and links its source. Recipes without a documented history can show ingredient history or a note based on the catalog record. These notes work for cached details and require no API key. The photo on the cover is the Negroni image credited to TheCocktailDB on drink 11003. [Recipe and image source](https://www.thecocktaildb.com/drink/11003)
+- **Surprise me** retrieves an alcoholic recipe. **Favorites** keeps saved recipes. **Planner** stores confirmed schedules across weeks. **Journal** records actual consumption, using Shanghai local dates. **Insights** reports journal counts, flavor frequencies and partial estimates with their coverage.
+- Classroom walkthrough: find Negroni, open its recipe and story, save it, log a tasting, check Insights, set the weekly limit, then schedule the drink. Generate, edit and confirm an entire week. Reopen the app to check the saved plan.
+
+## Verify and package
+
+Run these commands with the project environment active. The tests create separate temporary databases.
+
+```bash
+(cd backend && python -m unittest discover -s tests -v)
+(cd frontend && npm test && npm run build)
+(cd backend && python tests/live_demo.py)
+python scripts/package_source.py
+```
+
+Set `SIPWISE_REQUIRE_LLM=1` when running the live demo to require a validated response from a configured model. For browser acceptance, build the frontend first, then run the following.
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+(cd backend && python tests/browser_demo.py)
+```
+
+A dedicated Chromium test page exposed over CDP can also run the browser checks with Playwright 1.65+. Set `SIPWISE_BROWSER_CDP_URL` to that test browser’s loopback debugging URL. The script navigates its first page.
+
+The source archive is written to `dist/SipWise-source.zip`. It contains application sources, tests, documentation, the cover photo and project-local design tooling. Runtime dependencies, personal data and credentials stay on the developer machine. [Course acceptance and team assignments](docs/development-plan.md) · [REST API](docs/api-contract.md) · [TheCocktailDB documentation](https://www.thecocktaildb.com/api.php)

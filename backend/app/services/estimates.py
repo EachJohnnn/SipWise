@@ -1,0 +1,52 @@
+import json
+import re
+from fractions import Fraction
+from pathlib import Path
+
+from ..schemas import CocktailDetail
+
+DATA = Path(__file__).resolve().parents[1] / "data" / "ingredient_reference.json"
+REFERENCE = {name: row for row in json.loads(DATA.read_text()) for name in row["names"]}
+UNITS = {
+    "ml": 1,
+    "cl": 10,
+    "dl": 100,
+    "l": 1000,
+    "oz": 29.57353,
+    "fl oz": 29.57353,
+    "tsp": 4.92892,
+    "tbsp": 14.78676,
+}
+
+
+def volume(measure):
+    match = re.fullmatch(
+        r"(\d+ \d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(ml|cl|dl|l|fl oz|oz|tsp|tbsp)",
+        (measure or "").strip().lower(),
+    )
+    if not match:
+        return None
+    try:
+        return sum(float(Fraction(n)) for n in match[1].split()) * UNITS[match[2]]
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return None
+
+
+def estimates(recipe: CocktailDetail, servings=1.0):
+    kcal = grams = 0.0
+    for ing in recipe.ingredients:
+        ref = REFERENCE.get(ing.name.casefold())
+        if ref is None:
+            return None, None
+        ml = volume(ing.measure)
+        if ref["kcal"] is None or (ml is None and ref["kcal"]):
+            kcal = None
+        elif kcal is not None:
+            kcal += (ml or 0) * ref["kcal"] / ref["ml"]
+        if ml is None and ref["abv"]:
+            grams = None
+        elif grams is not None:
+            grams += (ml or 0) * ref["abv"] * 0.789
+    if not recipe.ingredients:
+        return None, None
+    return tuple(None if n is None else round(n * servings, 2) for n in (kcal, grams))

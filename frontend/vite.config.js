@@ -8,7 +8,16 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
+      '/api': {
+        target: process.env.SIPWISE_BACKEND_URL || 'http://127.0.0.1:8000',
+        configure(proxy) {
+          proxy.on('error', (_error, _request, response) => {
+            if (typeof response.writeHead !== 'function' || response.headersSent) return
+            response.writeHead(503, { 'Content-Type': 'application/json' })
+            response.end(JSON.stringify({ error: { code: 'BACKEND_UNAVAILABLE', message: 'The local SipWise backend is unavailable. Start it and try again.' } }))
+          })
+        }
+      },
     },
   },
 })

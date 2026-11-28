@@ -1,131 +1,39 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import Discover from './views/Discover.vue'
+import Recipe from './views/Recipe.vue'
+import Favorites from './views/Favorites.vue'
+import Planner from './views/Planner.vue'
+import Journal from './views/Journal.vue'
+import Insights from './views/Insights.vue'
 import { api } from './api/client'
-
-const query = ref('Negroni')
-const results = ref(null)
-const selected = ref(null)
-const busy = ref(false)
-const error = ref('')
-const connection = ref('正在检查 API…')
-
+const nav = [['discover','Discover'],['favorites','Favorites'],['planner','Planner'],['journal','Journal'],['insights','Insights']]
+const pages = { discover: Discover, favorites: Favorites, planner: Planner, journal: Journal, insights: Insights, recipe: Recipe, random: Recipe }
+const hash = ref(location.hash), status = ref('Connecting…')
+const route = computed(() => {
+  const [page = 'discover', id, extra] = hash.value.replace(/^#\/?/,'').split('/').filter(Boolean)
+  const validId = /^\d{1,12}$/.test(id || '')
+  const valid = Object.hasOwn(pages, page) && !extra && (!id || validId && ['recipe','planner','journal'].includes(page)) && (page !== 'recipe' || validId)
+  return { page: valid ? page : '', id }
+})
+function navigate() { hash.value = location.hash; window.scrollTo(0,0) }
 onMounted(async () => {
+  window.addEventListener('hashchange',navigate)
   try {
     const { data } = await api.get('/health')
-    connection.value = data.catalog === 'fixture'
-      ? 'FastAPI 与 SQLite 已连接 · 本地样例'
-      : 'FastAPI 与 SQLite 已连接'
-  } catch {
-    connection.value = '无法连接 API，请启动 FastAPI 后刷新页面。'
-  }
+    status.value = data.catalog === 'cache_only' ? 'Using the local recipe cache' : 'Local database connected'
+  } catch { status.value = 'Local service unavailable' }
 })
-
-async function search() {
-  if (!query.value.trim() || busy.value) return
-
-  busy.value = true
-  error.value = ''
-  results.value = null
-  selected.value = null
-  try {
-    const { data } = await api.get('/cocktails/search', {
-      params: { name: query.value.trim() },
-    })
-    results.value = data
-  } catch {
-    error.value = '搜索失败。请检查 FastAPI 是否运行，再试一次。'
-  } finally {
-    busy.value = false
-  }
-}
-
-async function openRecipe(id) {
-  if (busy.value) return
-
-  busy.value = true
-  error.value = ''
-  selected.value = null
-  try {
-    const { data } = await api.get(`/cocktails/${encodeURIComponent(id)}`)
-    selected.value = data
-  } catch {
-    error.value = '无法加载配方。请重新搜索或稍后再试。'
-  } finally {
-    busy.value = false
-  }
-}
+onBeforeUnmount(() => window.removeEventListener('hashchange',navigate))
 </script>
-
 <template>
-  <main>
-    <header>
-      <h1>SipWise</h1>
-      <p role="status">{{ connection }}</p>
-    </header>
-
-    <form @submit.prevent="search">
-      <label for="query">鸡尾酒名称</label>
-      <div class="search-row">
-        <input id="query" v-model="query" maxlength="100" required>
-        <button type="submit" :disabled="busy || !query.trim()">搜索</button>
-      </div>
-    </form>
-
-    <p v-if="busy" role="status">加载中…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="results?.length === 0" role="status">没有匹配的配方。</p>
-    <ul v-if="results?.length" class="results">
-      <li v-for="recipe in results" :key="recipe.id">
-        <button type="button" :disabled="busy" @click="openRecipe(recipe.id)">
-          {{ recipe.name }}
-        </button>
-      </li>
-    </ul>
-
-    <article v-if="selected">
-      <h2>{{ selected.name }}</h2>
-      <img v-if="selected.image_url" :src="selected.image_url" :alt="selected.name">
-      <p v-if="selected.glass">杯型 {{ selected.glass }}</p>
-      <h3>配方</h3>
-      <ul>
-        <li v-for="(ingredient, index) in selected.ingredients" :key="index">
-          {{ ingredient.name }} · {{ ingredient.measure ?? '用量未提供' }}
-        </li>
-      </ul>
-      <p v-if="selected.instructions">{{ selected.instructions }}</p>
-      <p><a :href="selected.recipe_source_url" target="_blank" rel="noopener noreferrer">TheCocktailDB 配方</a></p>
-      <h3>背后的故事</h3>
-      <template v-if="selected.story">
-        <p>{{ selected.story.summary }}</p>
-        <a :href="selected.story.source_url" target="_blank" rel="noopener noreferrer">
-          {{ selected.story.source_title }}
-        </a>
-      </template>
-      <p v-else>暂无经核实的背景故事。</p>
-    </article>
+  <header class="mast"><a href="#/discover" class="brand">SipWise<span>.</span></a>
+    <nav aria-label="Main navigation"><a v-for="[key,label] in nav" :key="key" :href="'#/'+key"
+      :aria-current="(route.page === key || key === 'discover' && ['recipe','random'].includes(route.page)) ? 'page' : undefined">{{ label }}</a></nav>
+  </header>
+  <main><component v-if="route.page" :is="pages[route.page]" :key="hash"
+    v-bind="route.page === 'random' ? { random: true } : route.id ? { id: route.id } : {}" />
+    <section v-else><h1>Page not found</h1><a href="#/discover">Back to Discover</a></section>
   </main>
+  <footer><b>SipWise</b><a href="https://www.thecocktaildb.com/" target="_blank" rel="noreferrer">Recipes and photography by TheCocktailDB ↗</a><span>{{ status }}</span></footer>
 </template>
-
-<style>
-:root {
-  font-family: Inter, system-ui, sans-serif;
-  color: #1e2924;
-  background: #f4f6f2;
-  line-height: 1.55;
-}
-body { margin: 0; }
-main { max-width: 44rem; margin: 3rem auto; padding: 0 1.25rem 2rem; }
-h1 { margin-bottom: 0; font-size: 2.75rem; }
-header p { margin-top: .25rem; color: #44534b; }
-form { margin: 1.5rem 0 1rem; }
-label { display: block; margin-bottom: .35rem; font-weight: 650; }
-.search-row { display: flex; gap: .5rem; }
-input, button { font: inherit; padding: .5rem .75rem; border: 1px solid #5e7567; border-radius: .35rem; }
-input { flex: 1; min-width: 0; }
-button { color: #fff; background: #214e38; cursor: pointer; }
-button:disabled { opacity: .65; cursor: default; }
-.results { display: flex; gap: .5rem; padding: 0; list-style: none; }
-article { margin-top: 1.25rem; padding: 1rem 1.25rem; background: #fff; border: 1px solid #d2dbd2; border-radius: .5rem; }
-article img { max-width: 100%; height: auto; }
-a { color: #214e38; }
-</style>

@@ -1,0 +1,7 @@
+[
+  {"names":["gin","vodka","rum","light rum","whiskey","bourbon","tequila"], "abv":0.40, "kcal":97, "ml":44.3603, "reference":"Unflavoured 80-proof spirit proxy", "source":"https://medlineplus.gov/ency/patientinstructions/000886.htm"},
+  {"names":["campari"], "abv":0.25, "kcal":108, "ml":44.3603, "reference":"US Campari label", "source":"https://www.camparigroup.info/usa/campari/campari-2/"},
+  {"names":["sweet vermouth","vermouth rosso"], "abv":0.144, "kcal":140, "ml":100, "reference":"MARTINI Rosso proxy", "source":"https://cdn.metro-group.com/pt/pt_psh_148744001001_01.pdf"},
+  {"names":["water","soda water","ice"], "abv":0, "kcal":0, "ml":100, "reference":"Plain water", "source":"https://www.cdc.gov/healthy-weight-growth/water-healthy-drinks/index.html"},
+  {"names":["lime juice","lemon juice","powdered sugar","sugar","salt"], "abv":0, "kcal":null, "ml":100, "reference":"Plain unfermented ingredient; no calorie reference in this catalog", "source":"https://fdc.nal.usda.gov/"}
+]
