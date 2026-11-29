@@ -90,12 +90,15 @@ The responsibility column follows the team development plan. Both members should
 
 ## AI Acknowledgement
 
-The team reports that Haohan and Yichi developed the project concept and implemented the backend application logic. AI generated the frontend implementation and helped produce the initial project framework. Frontend source files carry file-wide provenance comments. AI also assisted with this README and with explanatory comments, docstrings and type annotations in the backend. The optional model used at runtime generates candidate schedules for review.
+We used Codex and the [UI/UX Pro Max skill](tools/ui-ux-pro-max/SKILL.md) as design aids for the Vue frontend and used AI to help organize and lay out our presentation slides. AI generated the frontend implementation and helped produce the initial project scaffold. It also assisted with the README and backend comments, docstrings and type annotations. Codex helped implement the Insights estimate update, the SQLite backfill and the accompanying regression test. Frontend source files carry file-wide AI provenance comments. The optional model inside SipWise generates draft schedules for users to review.
 
-- Haohan: [Identify the generated framework sections you used and describe one specific thing you learned or independently verified.]
-- Yichi: [Identify the generated sections you used and describe one specific thing you learned or independently verified.]
+### Yichi Zhang
 
-Codex assisted with the Insights estimate update, the SQLite backfill, the regression test and this documentation. The individual statements above are pending contributor confirmation. The course syllabus gives a general academic integrity policy. Confirm the Project 3-specific AI instructions and have each contributor complete their statement if required before submitting.
+I used AI-assisted frontend design and slide preparation to work through how to present the same workflow in the app and in the defense. My focus was on tracing a tasting from recipe discovery through the Journal to Insights, including how loading and error states affect what a user sees. The Insights example helped me connect the displayed totals and coverage counts to the underlying journal records and their available estimates.
+
+### Haohan Shen (Jay)
+
+I used AI assistance with the initial application scaffold and backend explanations while working on the API and data layer. My focus was on tracing how an upstream recipe becomes a validated response and a cached SQLite record, and how the tests exercise that flow. The planner was another example for understanding how to constrain model output by validating recipe IDs and dates before saving a weekly plan.
 
 ## Estimates and local data
 

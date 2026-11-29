@@ -8,5 +8,6 @@
     "CONDA_ENVS_PATH": "${workspaceFolder}/.conda/envs",
     "CONDA_DEFAULT_ACTIVATION_ENV": "sipwise",
     "CONDA_AUTO_ACTIVATE": "true"
-  }
+  },
+  "python.terminal.useEnvFile": true
 }
