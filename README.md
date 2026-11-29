@@ -95,6 +95,23 @@ The team reports that Haohan and Yichi developed the project concept and impleme
 - Haohan: [Identify the generated framework sections you used and describe one specific thing you learned or independently verified.]
 - Yichi: [Identify the generated sections you used and describe one specific thing you learned or independently verified.]
 
+Codex assisted with the Insights estimate update, the SQLite backfill, the regression test and this documentation. The individual statements above are pending contributor confirmation. The course syllabus gives a general academic integrity policy. Confirm the Project 3-specific AI instructions and have each contributor complete their statement if required before submitting.
+
+## Estimates and local data
+
+- [Mulled Wine (12988)](https://www.thecocktaildb.com/drink/12988) lists about 1.5 L of measured liquid. SipWise assumes ten approximately 150 mL pours, counts the dissolved sugar and excludes whole cloves, cinnamon sticks and peel from intake. Estimates use the recipe before heating, with no adjustment for evaporation, alcohol loss or dissolved sugar volume.
+- [Long Island Iced Tea (17204)](https://www.thecocktaildb.com/drink/17204) uses the four spirits in this catalog entry, with 1/8 US teaspoon as the estimate for the coloring dash of cola and the lemon twist treated as garnish. The ingredient reference file cites USDA, NIAAA, MedlinePlus and Coca-Cola. Actual pours and brands can differ.
+- On startup, SipWise fills missing journal estimates from locally cached recipes in one SQLite transaction. Existing estimates and personal fields are preserved. Entries with insufficient local information may still show Unknown.
+
+Git ignores the local SQLite file. To update the same checkout, stop SipWise, back up the active database, run `git pull --ff-only`, then restart. For the default path, run this from the repository root and use a fresh backup filename. For a custom database, substitute the active `SIPWISE_DB` path.
+
+```bash
+sqlite3 backend/var/sipwise.sqlite3 ".backup 'backend/var/sipwise-before-update.sqlite3'"
+sqlite3 -readonly backend/var/sipwise-before-update.sqlite3 'PRAGMA integrity_check;'
+```
+
+Keep using the same database path. If moving to a new checkout, point `SIPWISE_DB` at the existing file or a verified SQLite backup. To restore the backup, stop the app and use SQLite's `.restore` command against the active database. A Git pull requires no SQLite merge.
+
 ## Verify and package
 
 Run these commands with the project environment active. The tests create separate temporary databases.

@@ -16,19 +16,20 @@ UNITS = {
     "fl oz": 29.57353,
     "tsp": 4.92892,
     "tbsp": 14.78676,
+    "cup": 236.58824,
 }
 
 
 def volume(measure: str | None) -> float | None:
     """Convert a measured pour to millilitres; an unspecified pour stays unknown."""
     match = re.fullmatch(
-        r"(\d+ \d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(ml|cl|dl|l|fl oz|oz|tsp|tbsp)",
+        r"(\d+ \d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*(ml|cl|dl|l|fl oz|oz|tsp|tbsp|cups?)",
         (measure or "").strip().lower(),
     )
     if not match:
         return None
     try:
-        return sum(float(Fraction(n)) for n in match[1].split()) * UNITS[match[2]]
+        return sum(float(Fraction(n)) for n in match[1].split()) * UNITS["cup" if match[2] == "cups" else match[2]]
     except (ValueError, OverflowError, ZeroDivisionError):
         return None
 
@@ -37,10 +38,19 @@ def estimates(recipe: CocktailDetail, servings: float = 1.0) -> tuple[float | No
     """Scale energy and pure-alcohol estimates independently for the logged servings."""
     kcal = grams = 0.0
     for ing in recipe.ingredients:
-        ref = REFERENCE.get(ing.name.casefold())
+        name = ing.name.strip().casefold()
+        # Whole spices and peel flavor the batch. The Long Island twist is garnish.
+        if recipe.id == "12988" and name in {"cloves", "cinnamon", "lemon peel"}:
+            continue
+        if recipe.id == "17204" and name == "lemon peel":
+            continue
+        ref = REFERENCE.get(name)
         if ref is None:
             return None, None
         ml = volume(ing.measure)
+        # This catalog calls for a coloring dash of cola. Use 1/8 US teaspoon.
+        if recipe.id == "17204" and name == "coca-cola" and (ing.measure or "").strip().casefold() == "1 dash":
+            ml = UNITS["tsp"] / 8
         if ref["kcal"] is None or (ml is None and ref["kcal"]):
             kcal = None
         elif kcal is not None:
@@ -51,4 +61,6 @@ def estimates(recipe: CocktailDetail, servings: float = 1.0) -> tuple[float | No
             grams += (ml or 0) * ref["abv"] * 0.789
     if not recipe.ingredients:
         return None, None
-    return tuple(None if n is None else round(n * servings, 2) for n in (kcal, grams))
+    # The 12988 recipe has roughly 1.5 L of measured liquids. Assume ten pours.
+    portions = 10 if recipe.id == "12988" else 1
+    return tuple(None if n is None else round(n * servings / portions, 2) for n in (kcal, grams))

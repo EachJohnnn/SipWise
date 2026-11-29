@@ -4,10 +4,12 @@ from collections import Counter
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from pydantic import ValidationError
+
 from ..database import connect
 from ..errors import DomainError
 from ..local_schemas import LogInput, LogPatch, Preferences
-from ..schemas import CocktailSummary
+from ..schemas import CocktailDetail, CocktailSummary
 from . import catalog
 from .estimates import estimates
 
@@ -120,6 +122,33 @@ def write_log(data: LogInput | LogPatch, log_id=None):
         return unpack(
             db.execute("SELECT * FROM drink_logs WHERE id=?", (log_id,)).fetchone()
         )
+
+
+def backfill_estimates() -> None:
+    """Fill missing derived values from local recipes in one transaction."""
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        rows = db.execute(
+            """SELECT l.id, l.servings, l.estimated_kcal, l.estimated_alcohol_grams,
+                      c.payload_json
+               FROM drink_logs l JOIN cocktails c ON c.id=l.cocktail_id
+               WHERE l.estimated_kcal IS NULL OR l.estimated_alcohol_grams IS NULL"""
+        ).fetchall()
+        for row in rows:
+            try:
+                recipe = CocktailDetail.model_validate_json(row["payload_json"])
+            except ValidationError:
+                continue
+            kcal, grams = estimates(recipe, row["servings"])
+            if ((row["estimated_kcal"] is None and kcal is not None)
+                    or (row["estimated_alcohol_grams"] is None and grams is not None)):
+                db.execute(
+                    """UPDATE drink_logs
+                       SET estimated_kcal=COALESCE(estimated_kcal, ?),
+                           estimated_alcohol_grams=COALESCE(estimated_alcohol_grams, ?)
+                       WHERE id=?""",
+                    (kcal, grams, row["id"]),
+                )
 
 
 def delete_log(log_id):

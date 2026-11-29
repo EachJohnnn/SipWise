@@ -14,12 +14,14 @@ from .database import connect, initialize
 from .errors import DomainError
 from .routers import cocktails, personal
 from .schemas import Health
+from .services.journal import backfill_estimates
 from .services.cocktail_service import UpstreamInvalidResponseError, UpstreamUnavailableError, cache_only
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     initialize()
+    backfill_estimates()
     yield
 
 

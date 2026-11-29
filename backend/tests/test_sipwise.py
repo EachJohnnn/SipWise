@@ -440,6 +440,48 @@ class SipWiseTests(unittest.TestCase):
         )
         self.api("GET", "/logs?month=2026-13", 422)
 
+    def test_restart_backfills_cached_recipe_estimates_without_changing_log_details(self):
+        cases = (
+            ("12988", "Mulled Wine", (
+                ("Water", "3 cups"), ("Sugar", "1 cup"), ("Cloves", "12"),
+                ("Cinnamon", "2"), ("Lemon peel", "1"), ("Red wine", "750 ml"),
+                ("Brandy", "1/4 cup"),
+            ), (153.73, 8.97)),
+            ("17204", "Long Island Iced Tea", (
+                ("Vodka", "1/2 oz"), ("Tequila", "1/2 oz"), ("Light rum", "1/2 oz"),
+                ("Gin", "1/2 oz"), ("Coca-Cola", "1 dash"), ("Lemon peel", "Twist of"),
+            ), (129.58, 18.67)),
+        )
+        original = []
+        fields = ("estimated_kcal", "estimated_alcohol_grams")
+        for key, name, ingredients, expected in cases:
+            raw = drink(key, name)
+            for index, (ingredient, measure) in enumerate(ingredients, 1):
+                raw[f"strIngredient{index}"] = ingredient
+                raw[f"strMeasure{index}"] = measure
+            self.rows[key] = raw
+            database.cache_cocktail(provider.to_detail(raw))
+            log = self.api("POST", "/logs", 201, json={
+                "cocktail_id": key, "servings": 1,
+                "consumed_at": "2026-11-18T10:09:00Z",
+                "rating": 4, "flavor_tags": ["herbal"], "notes": "Keep this tasting",
+            })
+            self.assertEqual(tuple(log[field] for field in fields), expected)
+            original.append({**log, "cocktail_name": name})
+
+        with database.connect() as db:
+            db.execute("UPDATE drink_logs SET estimated_kcal=NULL, estimated_alcohol_grams=NULL")
+
+        request_count = len(self.requests)
+        for _ in range(2):
+            with TestClient(app) as restarted:
+                logs = restarted.get(BASE + "/logs?month=2026-11").json()
+                self.assertEqual(logs, list(reversed(original)))
+                stats = restarted.get(BASE + "/stats/summary?month=2026-11").json()
+                self.assertEqual(stats["estimated_kcal_log_count"], 2)
+                self.assertEqual(stats["estimated_alcohol_log_count"], 2)
+        self.assertEqual(len(self.requests), request_count)
+
     def test_independent_estimate_coverage(self):
         r = provider.to_detail(drink())
         r.ingredients[1].name = "Lime juice"
